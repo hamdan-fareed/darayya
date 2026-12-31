@@ -19,6 +19,7 @@ function resolve(d) { // chips, plus anything typed in words
 function bake(d) { const o = resolve(d); d.text = o.title; ['day', 'start', 'block', 'est', 'label'].forEach(f => { d[f] = o[f]; }); }
 function addDraft(key) {
   const d = draftOf(key), o = resolve(d); if (!o.title) return false;
+  closePop();
   let t;
   change(() => {
     const rule = o.repeat; t = make({ ...o, repeat: '' });
@@ -54,10 +55,16 @@ function strip(key) {
     ${chip('track', ic('chart', 12), 'Track', o.unit ? goalText(o) : '')}</div>
     ${d && !d.text ? '<p class="hint">Start with /f /z /a /m /i for a prayer</p>' : ''}`;
 }
-const drawStrip = key => document.querySelectorAll(`[data-strip="${key}"]`).forEach(e => { e.innerHTML = strip(key); });
+const drawStrip = key => { document.querySelectorAll(`[data-strip="${key}"]`).forEach(e => { e.innerHTML = strip(key); }); if (ui.comp === key) drawBadge(key, true); };
+// The number beside an add box: the total for that list or day, or the new task's own time while adding.
+const BADGE = ['Total planned. Click to set a time for a new task', 'Set a time for this task'];
+function drawBadge(key, on) {
+  const b = document.querySelector(`.addwrap[data-k="${key}"] .add .time`); if (!b) return;
+  b.textContent = hm(on ? subject(key).est : +b.dataset.total); b.title = BADGE[+on];
+}
 function adder(id, total, attrs) {
   const key = `add-${id}`, on = ui.comp === key;
-  return `<div class="addwrap ${on ? 'on' : ''}" data-k="${key}"><label class="add">${ic('plus', 13)}<input id="${key}" data-add ${attrs} value="${esc(ui.drafts[key]?.text)}" placeholder="Add a task" autocomplete="off" aria-label="Add a task"><span class="time" title="Planned time">${hm(total)}</span></label><div class="strip" data-strip="${key}">${on ? strip(key) : ''}</div></div>`;
+  return `<div class="addwrap ${on ? 'on' : ''}" data-k="${key}"><label class="add">${ic('plus', 13)}<input id="${key}" data-add ${attrs} value="${esc(ui.drafts[key]?.text)}" placeholder="Add a task" autocomplete="off" aria-label="Add a task"><button class="time" data-a="pick" data-f="est" data-k="${key}" data-total="${total}" title="${on ? BADGE[1] : BADGE[0]}">${hm(on ? subject(key).est : total)}</button></label><div class="strip" data-strip="${key}">${on ? strip(key) : ''}</div></div>`;
 }
 const editCard = t => `<div class="card editing" data-k="task:${t.id}"><div class="row">${check(t)}<input id="edit-title" value="${esc(t.title)}" aria-label="Title"></div><div class="strip" data-strip="task:${t.id}">${strip(`task:${t.id}`)}</div>
   <div class="ends"><button data-a="open" data-id="${t.id}">All details</button><button data-a="log" data-id="${t.id}">Log progress</button><i class="grow"></i><button class="ok" data-a="editdone">Done</button></div></div>`;
@@ -128,10 +135,10 @@ function drawPop() {
 }
 function startEdit(id) { undo.push(JSON.stringify(S.tasks)); ui.edit = id; ui.comp = null; closePop(); render(); const e = $('#edit-title'); if (e) { e.focus(); e.setSelectionRange(e.value.length, e.value.length); } }
 function endEdit() { ui.edit = null; render(); }
-function closeComposer() { const k = ui.comp; if (!k) return; ui.comp = null; if (!ui.drafts[k]?.text) delete ui.drafts[k]; const w = document.querySelector(`.addwrap[data-k="${k}"]`); if (w) { w.classList.remove('on'); w.querySelector('.strip').innerHTML = ''; } }
+function closeComposer() { const k = ui.comp; if (!k) return; ui.comp = null; if (!ui.drafts[k]?.text) delete ui.drafts[k]; const w = document.querySelector(`.addwrap[data-k="${k}"]`); if (w) { w.classList.remove('on'); w.querySelector('.strip').innerHTML = ''; drawBadge(k, false); } }
 
 const COMPOSER_ACTIONS = {
-  pick: (d, el) => openPop(el, { kind: 'pick', f: d.f, key: d.k }),
+  pick: (d, el) => { if (el.matches('.add .time')) document.getElementById(d.k).focus(), openComposer(document.getElementById(d.k)); openPop(el, { kind: 'pick', f: d.f, key: d.k }); },
   set: d => {
     const stay = d.stay || d.f === 'unit' && d.v; if (!stay) closePop();
     setField(d.k, d.f, d.v);
