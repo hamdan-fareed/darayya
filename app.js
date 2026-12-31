@@ -222,7 +222,7 @@ function dayBody(k, id = k) {
 }
 function dayHead(k, tools = true) {
   const l = label(k), now = k === today();
-  const starts = S.set.maghrib ? `from ${wd(addDays(k, -1))} ${clock(dayStart(k))}` : '';
+  const starts = S.set.maghrib ? `from ${now && tools ? '' : `${wd(addDays(k, -1))} `}${clock(dayStart(k))}` : ''; // today also needs room for Plan and Focus
   return `<div class="colhead"><div><b>${wd(k)}</b><span>${l.main}</span>${now ? '<em>Today</em>' : ''}</div>
     <div class="l2"><small>${[l.sub, starts].filter(Boolean).join(' · ')}</small>${now && tools ? `<button class="do" data-a="plan">Plan</button><button class="do" data-a="focus">${S.focus ? 'Exit' : 'Focus'}</button>` : ''}</div></div>`;
 }
@@ -425,7 +425,7 @@ function render() {
   if (ui.down) { ui.late = true; return; } // never redraw between a press and its click
   const keep = {}; document.querySelectorAll('[data-keep]').forEach(e => { keep[e.dataset.keep] = [e.scrollLeft, e.scrollTop, e.dataset.now]; });
   const ae = document.activeElement, f = ae?.matches?.('[data-add],#edit-title') ? ae.id : null, caret = f && ae.selectionStart;
-  const app = $('#app'); app.style.setProperty('--l', S.left ? '224px' : '0px'); app.style.setProperty('--r', S.right ? '262px' : '0px');
+  const app = $('#app'); app.style.setProperty('--l', S.left ? '224px' : '0px'); app.style.setProperty('--r', S.right ? '240px' : '0px');
   app.innerHTML = (S.left ? leftPanel() : '<i></i>') + middle() + (S.right ? rightPanel() : '<i></i>') + (ui.plan ? planScreen() : '');
   document.querySelectorAll('[data-keep]').forEach(e => {
     const k = keep[e.dataset.keep], d = e.dataset.now;

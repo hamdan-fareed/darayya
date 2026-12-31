@@ -18,7 +18,7 @@ svg { display: block; flex: none; }
 .grow { flex: 1; }
 
 
-#app { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--l, 224px) minmax(0, 1fr) var(--r, 262px); }
+#app { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--l, 224px) minmax(0, 1fr) var(--r, 240px); }
 .left, .right { background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
 .left { border-right: 1px solid var(--line); }
 .right { border-left: 1px solid var(--line); }
@@ -57,7 +57,7 @@ svg { display: block; flex: none; }
 .colhead span { color: var(--soft); font-weight: 500; }
 .colhead em { font-style: normal; color: var(--today); font-size: 11.5px; font-weight: 600; margin-left: 2px; }
 .colhead .l2 { font-size: 11px; gap: 8px; margin-top: 1px; min-height: 16px; }
-.colhead small { flex: 1; color: var(--soft); font-size: 11px; }
+.colhead small { flex: 1; color: var(--soft); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .colhead .do { font-size: 11.5px; color: var(--mid); font-weight: 600; }
 .colhead .do:hover { color: var(--brand); }
 .focus .col { flex: 0 1 460px; margin: 0 auto; }
@@ -202,7 +202,7 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-bottom-widt
 .menu .est { display: flex; justify-content: space-between; gap: 18px; padding: 6px 8px; color: var(--mid); }
 .menu .est input { width: 64px; height: 26px; border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; }
 
-#timer:not(:empty) { position: fixed; right: 284px; bottom: 18px; z-index: 25; width: 270px; border-radius: 11px; overflow: hidden; box-shadow: var(--pop); color: #fff; background: repeating-linear-gradient(135deg, #5a1a29 0 12px, #611e2e 12px 24px); padding: 12px; }
+#timer:not(:empty) { position: fixed; right: 262px; bottom: 18px; z-index: 25; width: 270px; border-radius: 11px; overflow: hidden; box-shadow: var(--pop); color: #fff; background: repeating-linear-gradient(135deg, #5a1a29 0 12px, #611e2e 12px 24px); padding: 12px; }
 #timer .top { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; }
 #timer .ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#fff calc(var(--p) * 1%), #ffffff3a 0); flex: none; }
 #timer .ring div { width: 64px; height: 64px; border-radius: 50%; background: #4c1522; display: grid; place-content: center; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; line-height: 1.15; }
@@ -319,3 +319,20 @@ p.none { color: var(--mid); margin: 6px 0; }
 .mid > .bar { overflow-x: auto; scrollbar-width: none; }
 .mid > .bar > * { flex-shrink: 0; }
 @media (max-width: 780px) { #app { grid-template-columns: var(--l, 224px) minmax(556px, 1fr); overflow-x: auto; } }
+
+/* ---------- whole days only: share the width evenly, so no day is cut off at the edge ---------- */
+.scroll[data-keep=cols]:not(.focus) { scroll-snap-type: x mandatory; }
+.scroll[data-keep=cols]:not(.focus) .col { flex-basis: 100cqi; scroll-snap-align: start; }
+@container (min-width: 400px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 2); } }
+@container (min-width: 600px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 3); } }
+@container (min-width: 800px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 4); } }
+@container (min-width: 1000px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 5); } }
+@container (min-width: 1200px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 6); } }
+@container (min-width: 1400px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 7); } }
+@container (min-width: 1600px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 8); } }
+@container (min-width: 1800px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 9); } }
+@container (min-width: 2000px) { .scroll[data-keep=cols]:not(.focus) .col { flex-basis: calc(100cqi / 10); } }
+.col .stack { padding: 0 8px 60px; }
+.col .colhead { padding-left: 10px; padding-right: 10px; }
+.col .colhead .l2 { gap: 6px; }
+.col .card { hyphens: auto; }
