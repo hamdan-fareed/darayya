@@ -2,7 +2,9 @@
 // Setting details quickly: the chips under every "Add a task" box, editing a card in place,
 // the slash shortcuts, and logging numbers and minutes.
 const SLASH = { f: 'fajr', z: 'dhuhr', d: 'dhuhr', a: 'asr', m: 'maghrib', i: 'isha' };
-const UNITS = ['pages', 'ayahs', 'times', 'reps', 'glasses', 'km'];
+// What a task can track: the usual goal, and how much the − and + buttons change it.
+const UNITS = { pages: [5, 1], minutes: [30, 5], hours: [1, .5], steps: [8000, 500] };
+const IN_MIN = { minutes: 1, hours: 60 }; // these are the task's time spent, so the timer counts towards them
 const EST = [5, 10, 15, 30, 45, 60, 90, 120];
 const num = v => Math.max(0, Math.round((+v || 0) * 100) / 100);
 
@@ -40,7 +42,11 @@ function nextDayFor(block) { const k = today(), b = blocks(k).find(b => b.id ===
 // ---------- chips ----------
 const isTask = key => key.startsWith('task:');
 const subject = key => isTask(key) ? task(key.slice(5)) : resolve(draftOf(key));
-const goalText = o => o.goal ? `${o.goal} ${o.unit}` : o.unit;
+const amount = (t, unit = t.unit) => IN_MIN[unit] ? num((t.act || 0) / IN_MIN[unit]) : t.unit === unit ? t.count || 0 : 0;
+const nice = n => (n >= 100 ? Math.round(n) : num(n)).toLocaleString('en');
+const named = (n, unit) => `${nice(n)} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
+const goalText = o => o.goal ? named(o.goal, o.unit) : o.unit;
+function reach(t, was) { if (t.unit && t.goal && was < t.goal && amount(t) >= t.goal && !t.done) { t.done = true; t.doneAt = today(); } }
 function strip(key) {
   const o = subject(key); if (!o) return '';
   const l = S.labels.find(l => l.id === o.label), d = !isTask(key) && draftOf(key), fixed = d && d.base.day;
@@ -82,16 +88,15 @@ function pickHtml(f, key) {
   if (f === 'due') return it(T, 'Today') + it(addDays(T, 1), 'Tomorrow') + it(addDays(T, 7), 'In a week') + `<div class="est">Pick ${inp('date', 'due', o.due || '')}</div>` + (o.due ? it('', 'No due date', 'x') : '');
   if (f === 'repeat') return Object.entries(REPEAT).map(([v, n]) => it(v, n)).join('');
   if (f === 'prio') return Object.entries(PRIO).map(([v, [n, c]]) => it(v, n, `<span style="color:${c}">${ic('flag', 13)}</span>`)).join('') + '<hr>' + it('', 'No priority', 'x');
-  return `<p class="hint">Count something each time you do this</p><div class="quick">${UNITS.map(u => `<button class="${o.unit === u ? 'on' : ''}" data-a="set" data-f="unit" data-k="${key}" data-v="${u}">${u}</button>`).join('')}</div>
-    <div class="est">Or your own ${inp('text', 'unit', o.unit || '', 'placeholder="laps" maxlength="16"')}</div><div class="est">Goal each time ${inp('number', 'goal', o.goal || '', 'min="0" step="any" placeholder="5"')}</div>${o.unit ? it.call(null, '', 'Stop tracking', 'x').replace('data-f="track"', 'data-f="unit"') : ''}`;
+  return `<p class="hint">Count something each time you do this</p><div class="quick">${Object.keys(UNITS).map(u => `<button class="${o.unit === u ? 'on' : ''}" data-a="set" data-f="unit" data-k="${key}" data-v="${u}">${u}</button>`).join('')}</div>
+    <div class="est">Goal each time ${inp('number', 'goal', o.goal || '', `min="0" step="any" placeholder="${(UNITS[o.unit] || UNITS.pages)[0]}"`)}</div>${o.unit ? it.call(null, '', 'Stop tracking', 'x').replace('data-f="track"', 'data-f="unit"') : ''}`;
 }
 function setField(key, f, v) {
   if (['est', 'goal'].includes(f)) v = num(v); else v = String(v).trim() || (f === 'repeat' ? '' : null);
   if (isTask(key)) { const t = task(key.slice(5)); change(() => applyField(t, f, v)); if (ui.modal) drawLayer(); return; }
-  const d = draftOf(key); bake(d); d[f] = v;
+  const d = draftOf(key); bake(d); if (f === 'unit' && d.unit && v !== d.unit) d.goal = 0; d[f] = v;
   if (f === 'block') { d.start = null; if (v && !d.day && !d.base.day) d.day = nextDayFor(v); }
   if (f === 'day') { if (!v) { d.block = null; d.start = null; } else if (d.start) { const s = new Date(d.start); d.start = timeOnDay(v, s.getHours(), s.getMinutes()); } }
-  if (f === 'unit' && !v) d.goal = 0;
   const el = document.getElementById(key); if (el) el.value = d.text;
   drawStrip(key); drawPop();
 }
@@ -101,18 +106,19 @@ function applyField(t, f, v) {
     if (!v) place(t, { list: t.list });
     else if (t.start) { const s = new Date(t.start); schedule(t, timeOnDay(v, s.getHours(), s.getMinutes())); } else { putOff(t, v); t.day = v; }
   } else if (f === 'block') { if (v && !t.day) t.day = nextDayFor(v); t.block = v; t.start = null; }
-  else { t[f] = v; if (f === 'unit' && !v) t.goal = 0; }
+  else { if (f === 'unit' && t.unit && v !== t.unit) { t.goal = 0; if (v) t.count = 0; } t[f] = v; } // 5 pages is not 5 steps
   // What a repeating task is should match on every later day. When and how long can differ.
-  if (t.repeat && ['label', 'prio', 'unit', 'goal', 'title'].includes(f)) S.tasks.forEach(x => { if (x !== t && x.series === t.series && !x.done && x.day > t.day) { x[f] = v; if (!t.unit) x.goal = 0; } });
+  if (t.repeat && ['label', 'prio', 'unit', 'goal', 'title'].includes(f)) S.tasks.forEach(x => { if (x !== t && x.series === t.series && !x.done && x.day > t.day) { x[f] = v; if (f === 'unit') x.goal = t.goal; } });
 }
 
 // ---------- logging ----------
 function logHtml(t) {
+  const by = (UNITS[t.unit] || UNITS.pages)[1];
   const step = (f, v, n) => `<button class="stp" data-a="bump" data-f="${f}" data-id="${t.id}" data-v="${v}">${n}</button>`;
   const inp = (f, v) => `<input id="lg-${f}" type="number" min="0" step="any" data-log="${f}" data-id="${t.id}" value="${v || ''}" placeholder="0">`;
   return `<h6>${esc(t.title)}</h6>
-    ${t.unit ? `<div class="est"><b>${esc(t.unit)}</b><span>${step('count', -1, '−')}${inp('count', t.count)}${step('count', 1, '+')}</span></div>${t.goal ? `<div class="meter"><i style="width:${Math.min(100, (t.count || 0) / t.goal * 100)}%"></i></div><p class="hint">Goal: ${goalText(t)}</p>` : ''}` : ''}
-    <div class="est"><b>Minutes spent</b><span>${inp('act', Math.round(t.act))}${step('act', 5, '+5')}${step('act', 15, '+15')}</span></div>
+    ${t.unit ? `<div class="est"><b>${esc(t.unit)}</b><span>${step('amt', -by, '−')}${inp('amt', amount(t))}${step('amt', by, '+')}</span></div>${t.goal ? `<div class="meter"><i style="width:${Math.min(100, amount(t) / t.goal * 100)}%"></i></div><p class="hint">Goal: ${goalText(t)}</p>` : ''}` : ''}
+    ${IN_MIN[t.unit] ? '' : `<div class="est"><b>Minutes spent</b><span>${inp('act', Math.round(t.act))}${step('act', 5, '+5')}${step('act', 15, '+15')}</span></div>`}
     ${t.unit ? '' : item('pick', 'chart', 'Track a number too, like pages', `data-f="track" data-k="task:${t.id}"`)}
     <hr><div class="est"><b>Planned</b></div><div class="quick">${EST.map(m => `<button class="${t.est === m ? 'on' : ''}" data-a="set" data-stay="1" data-f="est" data-k="task:${t.id}" data-v="${m}">${long(m)}</button>`).join('')}</div>
     <div class="est">Other <span><input id="pk-est" type="number" min="0" step="5" data-setf="est" data-k="task:${t.id}" value="${t.est || ''}" placeholder="0"> min</span></div>
@@ -120,8 +126,9 @@ function logHtml(t) {
 }
 function setLog(t, f, v) {
   change(() => {
-    const was = t[f] || 0; t[f] = num(v); delete t.fake;
-    if (f === 'count' && t.goal && was < t.goal && t.count >= t.goal && !t.done) { t.done = true; t.doneAt = today(); }
+    const was = amount(t); delete t.fake;
+    if (f !== 'amt') t[f] = num(v); else if (IN_MIN[t.unit]) t.act = num(v) * IN_MIN[t.unit]; else t.count = num(v);
+    reach(t, was);
   });
 }
 
@@ -144,8 +151,8 @@ const COMPOSER_ACTIONS = {
     setField(d.k, d.f, d.v);
     if (stay) { if (d.f === 'unit') document.getElementById('pk-goal')?.focus(); } else (document.getElementById(d.k) || $('#edit-title'))?.focus();
   },
-  log: (d, el) => openPop(el, { kind: 'log', id: d.id, focus: task(d.id).unit ? 'lg-count' : 'lg-act' }),
-  bump: d => { const t = task(d.id); setLog(t, d.f, (t[d.f] || 0) + +d.v); },
+  log: (d, el) => openPop(el, { kind: 'log', id: d.id, focus: task(d.id).unit ? 'lg-amt' : 'lg-act' }),
+  bump: d => { const t = task(d.id); setLog(t, d.f, (d.f === 'amt' ? amount(t) : t[d.f] || 0) + +d.v); },
   edit: d => startEdit(d.id), editdone: endEdit,
 };
 function openComposer(el) {

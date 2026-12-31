@@ -62,6 +62,7 @@ function load() {
 }
 // Older saves have no history. Keep every task, and give the sample habit something to show in Stats.
 function upgrade() {
+  S.tasks.forEach(t => { if (IN_MIN[t.unit] && t.count) { t.act = Math.max(t.act || 0, t.count * IN_MIN[t.unit]); t.count = 0; } }); // minutes and hours now live in time spent
   S.labels.forEach(l => { if (l.id === 'deep' && l.color === '#5b5bd6') l.color = '#8a3350'; }); // the old purple sample colour
   if (S.sampleV) return; S.sampleV = 2;
   if (!S.labels.some(l => l.name.toLowerCase() === 'work')) S.labels.push({ id: 'work', name: 'Work', color: '#3b7dd8' });
@@ -193,7 +194,7 @@ function card(t) {
   if (ui.edit === t.id) return editCard(t);
   const l = S.labels.find(l => l.id === t.label), m = [];
   if (l) m.push(`<span><i class="dot" style="background:${l.color}"></i>${esc(l.name)}</span>`);
-  if (t.unit) m.push(`<button class="logc ${t.goal && t.count >= t.goal ? 'full' : ''}" data-a="log" data-id="${t.id}" title="Log ${esc(t.unit)}">${ic('chart', 11)}${t.count || 0}${t.goal ? `/${t.goal}` : ''} ${esc(t.unit)}</button>`);
+  if (t.unit) m.push(`<button class="logc ${t.goal && amount(t) >= t.goal ? 'full' : ''}" data-a="log" data-id="${t.id}" title="Log ${esc(t.unit)}">${ic('chart', 11)}${nice(amount(t))}${t.goal ? `/${nice(t.goal)}` : ''} ${esc(t.unit)}</button>`);
   if (t.prio) m.push(`<span style="color:${PRIO[t.prio][1]}" title="${PRIO[t.prio][0]} priority">${ic('flag', 11)}</span>`);
   if (t.start) m.push(`<span>${clock(t.start)}</span>`);
   if (t.repeat) m.push(`<span title="${REPEAT[t.repeat]}">${ic('repeat', 11)}</span>`);
@@ -342,7 +343,7 @@ function taskModal(t) {
     ${field('target', 'Due date', `<input type="date" id="m-due" data-f="due" value="${t.due || ''}">`)}
     ${field('clock', 'Estimated time', `<input type="number" id="m-est" data-f="est" min="0" step="5" value="${t.est || ''}" placeholder="0" style="width:64px"> min`)}
     ${field('clock', 'Actual time', `<input type="number" id="m-act" data-f="act" min="0" step="1" value="${Math.round(t.act) || ''}" placeholder="0" style="width:64px"> min <button class="lk" data-a="timer" data-id="${t.id}" data-v="up">(Start timer)</button><button class="lk" data-a="timer" data-id="${t.id}" data-v="pomo">(Start Pomodoro)</button>`)}
-    ${field('chart', 'Track a number', `<button class="btn" data-a="pick" data-f="track" data-k="task:${t.id}">${t.unit ? esc(goalText(t)) : 'Off'}</button>${t.unit ? `<button class="btn" data-a="log" data-id="${t.id}">Log: ${t.count || 0} ${esc(t.unit)}</button>` : '<span class="lk">Pages, reps, glasses, anything</span>'}`)}
+    ${field('chart', 'Track a number', `<button class="btn" data-a="pick" data-f="track" data-k="task:${t.id}">${t.unit ? esc(goalText(t)) : 'Off'}</button>${t.unit ? `<button class="btn" data-a="log" data-id="${t.id}">Log: ${esc(named(amount(t), t.unit))}</button>` : '<span class="lk">Pages, minutes, hours or steps</span>'}`)}
     ${field('flag', 'Priority', `<select id="m-prio" data-f="prio">${opts({ '': 'None', high: 'High', medium: 'Medium', low: 'Low' }, t.prio)}</select>`)}
     ${field('tag', 'Label', `<select id="m-label" data-f="label">${opts({ '': 'None', ...Object.fromEntries(S.labels.map(l => [l.id, l.name])) }, t.label)}</select>`)}
     ${field('repeat', 'Repeats', `<select id="m-repeat" data-f="repeat">${opts(REPEAT, t.repeat)}</select>`)}
@@ -403,7 +404,7 @@ function toast(msg, canUndo) { $('#toast').innerHTML = `<span>${esc(msg)}</span>
 // ---------- timer ----------
 const elapsed = t => t.acc + (t.from ? Date.now() - t.from : 0);
 function startTimer(id, mode) { stopTimer(); const t = task(id); if (!t) return; S.timer = { id, mode, phase: 'focus', acc: 0, from: Date.now() }; ui.modal = null; drawLayer(); render(); }
-function bank() { const T = S.timer, t = T && task(T.id); if (t && T.phase === 'focus') t.act += elapsed(T) / MIN; }
+function bank() { const T = S.timer, t = T && task(T.id); if (t && T.phase === 'focus') { const was = amount(t); t.act += elapsed(T) / MIN; reach(t, was); } }
 function stopTimer() { if (S.timer) { bank(); S.timer = null; } }
 function phase(next) { bank(); S.timer = { ...S.timer, phase: next, acc: 0, from: Date.now() }; render(); }
 function drawTimer() {
@@ -438,8 +439,8 @@ function render() {
 // ---------- actions ----------
 const A = {
   open: d => open({ type: 'task', id: d.id }), close,
-  done: (d, el) => { const t = task(d.id); if (S.timer?.id === t.id && !t.done) stopTimer(); const r = el?.getBoundingClientRect(); change(() => { t.done = !t.done; t.doneAt = t.done ? today() : null; }); if (ui.modal) drawLayer();
-    if (t.done && t.unit && !t.count && r) openPop({ getBoundingClientRect: () => r }, { kind: 'log', id: t.id, focus: 'lg-count' }); },
+  done: (d, el) => { const t = task(d.id), on = !t.done; if (S.timer?.id === t.id && on) stopTimer(); const r = el?.getBoundingClientRect(); change(() => { t.done = on; t.doneAt = t.done ? today() : null; }); if (ui.modal) drawLayer();
+    if (t.done && t.unit && !amount(t) && r) openPop({ getBoundingClientRect: () => r }, { kind: 'log', id: t.id, focus: 'lg-amt' }); },
   side: d => { S.side = d.v; render(); }, left: () => { S.left = !S.left; render(); }, right: () => { S.right = !S.right; render(); },
   today: () => { S.anchor = null; render(); $('[data-keep=cols]')?.scrollTo(0, 0); }, move: d => { S.focus = false; S.anchor = addDays(S.anchor || today(), d.v * (S.view === 'calendar' ? 7 : 1)); render(); },
   rtoday: () => { ui.rday = null; render(); }, rmove: d => { ui.rday = addDays(ui.rday || today(), +d.v); render(); },
@@ -524,7 +525,7 @@ document.addEventListener('keydown', e => {
     if ('add' in el.dataset) { addDraft(el.id); document.getElementById(el.id)?.focus(); }
     if (el.id === 'cap' && addDraft('cap')) close();
     if (el.id === 'edit-title') endEdit();
-    if (el.dataset.setf || el.dataset.log) { const stay = el.dataset.setf === 'unit'; el.blur(); if (stay) document.getElementById('pk-goal')?.focus(); else { const k = el.dataset.k; closePop(); if (k) (document.getElementById(k) || $('#edit-title'))?.focus(); } }
+    if (el.dataset.setf || el.dataset.log) { el.blur(); const k = el.dataset.k; closePop(); if (k) (document.getElementById(k) || $('#edit-title'))?.focus(); }
     if (el.id === 'nl' && v.trim()) { const id = uid(); S.lists.push({ id, name: v.trim() }); S.list = id; closePop(); render(); }
     if (el.id === 'find') $('.results button')?.click();
     if ('newsub' in el.dataset && v.trim()) { change(() => task(ui.modal.id).subs.push({ title: v.trim(), done: false })); el.blur(); drawLayer(); $('#m-sub').focus(); }
