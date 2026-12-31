@@ -17,11 +17,6 @@ input, textarea, select { font: inherit; color: inherit; user-select: text; }
 svg { display: block; flex: none; }
 .grow { flex: 1; }
 
-.titlebar { flex: none; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; position: relative; background: #f5efe4; border-bottom: 1px solid var(--line); }
-.titlebar i { width: 12px; height: 12px; border-radius: 50%; background: #ed6a5e; }
-.titlebar i:nth-child(2) { background: #f5bf4f; }
-.titlebar i:nth-child(3) { background: #61c554; }
-.titlebar span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mid); font-weight: 600; pointer-events: none; }
 
 #app { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--l, 224px) minmax(0, 1fr) var(--r, 262px); }
 .left, .right { background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
@@ -46,7 +41,7 @@ svg { display: block; flex: none; }
 
 .head { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; }
 .head button.name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.ph { width: 16px; height: 16px; border-radius: 4px; background: repeating-linear-gradient(45deg, #e3cfa4 0 3px, #f3e8d0 3px 6px); flex: none; }
+.lico { display: block; flex: none; }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
 .scroll::-webkit-scrollbar { width: 8px; height: 8px; }
 .scroll::-webkit-scrollbar-thumb { background: #e6ddcf; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
@@ -98,7 +93,7 @@ button.time:hover { background: #ebe3d6; }
 .zone:last-child { flex: 1; }
 .over-drop { background: #f6e8e699; box-shadow: 0 0 0 3px #f6e8e699; }
 .empty { color: var(--soft); text-align: center; padding: 26px 14px; }
-.empty .ph { width: 54px; height: 54px; border-radius: 12px; margin: 0 auto 10px; }
+.empty .lico { margin: 0 auto 12px; }
 
 .tlhead { flex: none; text-align: center; padding: 8px 0 7px; font-weight: 600; border-bottom: 1px solid var(--line); background: #fff; }
 .tlhead mark { background: var(--brand); color: #fff; border-radius: 5px; padding: 1px 6px; margin-left: 3px; }
@@ -182,7 +177,7 @@ kbd { background: var(--chip); border: 1px solid var(--line); border-bottom-widt
 .results button:hover, .results button:focus { background: var(--panel); }
 .results small { color: var(--soft); margin-left: 6px; }
 
-.plan { position: fixed; inset: 30px 0 0; background: #fff; z-index: 20; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: 236px 1fr; }
+.plan { position: fixed; inset: 0; background: #fff; z-index: 20; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: 236px 1fr; }
 .plan aside { padding: 24px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
 .plan .step { background: var(--brand-soft); color: var(--brand); border-radius: 5px; padding: 2px 7px; font-size: 11.5px; font-weight: 600; align-self: start; }
 .plan h2 { margin: 0; font-size: 17px; line-height: 1.3; }

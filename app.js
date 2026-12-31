@@ -40,6 +40,9 @@ const P = {
 };
 const ic = (n, s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const LOGO = '<img src="icons/icon-small.svg" width="26" height="26" alt="">';
+// Each list's logo. Tiny sizes use a simpler drawing, because the fine lines blur. Lists people add get the diamond.
+const LIST_ART = { dump: 'brain', work: 'briefcase', personal: 'lantern' };
+const listIcon = (id, s = 22) => `<img class="lico" src="icons/list-${LIST_ART[id] || 'other'}${s < 40 || !LIST_ART[id] ? '-small' : ''}.svg" width="${s}" height="${s}" alt="">`;
 
 // ---------- state ----------
 let S, ui = { drag: null, modal: null, plan: 0, tab: 'islamic', drafts: {}, comp: null, edit: null, pop: null, stat: { range: 30, by: 'n', id: null } }, undo = [];
@@ -263,8 +266,8 @@ function leftPanel() {
   let body;
   if (S.side === 'lists') {
     const l = S.lists.find(l => l.id === S.list) || S.lists[0], ts = inList(l.id);
-    body = `<div class="head"><i class="ph"></i><button class="name" data-a="lists">${esc(l.name)}${ic('updown', 12)}</button></div>
-      <div class="scroll" data-keep="left"><div class="stack">${adder('list', sum(ts), `data-list="${l.id}"`)}<div class="zone" data-zone data-list="${l.id}">${ts.map(card).join('') || '<div class="empty"><i class="ph" style="display:block"></i>Everything on your mind goes here. No dates, no sorting.</div>'}</div></div></div>`;
+    body = `<div class="head">${listIcon(l.id)}<button class="name" data-a="lists">${esc(l.name)}${ic('updown', 12)}</button></div>
+      <div class="scroll" data-keep="left"><div class="stack">${adder('list', sum(ts), `data-list="${l.id}"`)}<div class="zone" data-zone data-list="${l.id}">${ts.map(card).join('') || `<div class="empty">${listIcon(l.id, 84)}Everything on your mind goes here. No dates, no sorting.</div>`}</div></div></div>`;
   } else if (S.side === 'due') {
     const ts = S.tasks.filter(t => t.due && !t.done && !t.tpl && shown(t)).sort((a, b) => a.due < b.due ? -1 : 1);
     body = `<div class="head">Due dates</div><div class="scroll" data-keep="left"><div class="stack">${ts.map(card).join('') || '<div class="empty">Tasks with a due date show up here.</div>'}</div></div>`;
@@ -445,7 +448,7 @@ const A = {
   pstep: d => { ui.plan += +d.v; if (ui.plan > 3) { ui.plan = 0; S.planned = today(); S.tasks.forEach(t => { delete t.rolled; }); toast('Your day is planned'); } render(); },
   search: () => open({ type: 'search' }), settings: d => { ui.tab = d.v; open({ type: 'settings' }); }, tab: d => { ui.tab = d.v; drawLayer(); },
   toggle: d => setOption(d.v, !S.set[d.v]),
-  lists: (d, el) => menu(el, S.lists.map(l => item('list', '<i class="ph"></i>', l.name, `data-v="${l.id}"`, l.id === S.list)).join('') + '<hr>' + item('newlist', 'plus', 'New list') + (S.list !== 'dump' ? item('dellist', 'trash', 'Delete this list') : '')),
+  lists: (d, el) => menu(el, S.lists.map(l => item('list', listIcon(l.id), l.name, `data-v="${l.id}"`, l.id === S.list)).join('') + '<hr>' + item('newlist', 'plus', 'New list') + (S.list !== 'dump' ? item('dellist', 'trash', 'Delete this list') : '')),
   list: d => { S.list = d.v; closePop(); render(); },
   newlist: () => { $('#pop .menu').innerHTML = '<div class="est"><input id="nl" style="width:160px" placeholder="List name"></div>'; $('#nl').focus(); },
   dellist: () => { const id = S.list; closePop(); change(() => { S.tasks.forEach(t => { if (t.list === id) t.list = 'dump'; }); S.lists = S.lists.filter(l => l.id !== id); S.list = 'dump'; }); toast('List deleted. Its tasks are in Brain Dump.'); },
@@ -586,7 +589,7 @@ function sampleHistory(series) {
 }
 
 // ---------- start ----------
-load(); document.title = APP_NAME; $('#wintitle').textContent = APP_NAME;
+load(); document.title = APP_NAME;
 let lastDay = today(); const moved = rollover(); render(); if (moved) toast(`${moved} unfinished ${moved === 1 ? 'task' : 'tasks'} moved to today`);
 setInterval(drawTimer, 500);
 setInterval(() => {
