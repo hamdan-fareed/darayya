@@ -1,0 +1,33 @@
+# Checks and publishes the site every time something is pushed to main.
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: for f in *.js; do node --check "$f"; done
+      # Each release gets its own file addresses, so a refresh never mixes old and new files.
+      - run: |
+          mkdir dist
+          cp -R *.html *.js *.css icons dist/
+          sed -i -E "s/(src|href)=\"([a-z]+\.(js|css))\"/\1=\"\2?v=${GITHUB_SHA::8}\"/" dist/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

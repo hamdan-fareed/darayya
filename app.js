@@ -55,7 +55,7 @@ function defaults() {
 function load() {
   S = defaults();
   try { const raw = JSON.parse(localStorage.getItem(STORE)); if (raw && raw.v === 1) { S = { ...S, ...raw, set: { ...S.set, ...raw.set } }; upgrade(); return; } } catch (e) { /* start fresh */ }
-  sample();
+  S.sampleV = 2; // a new visitor starts empty, and never gets made-up history
 }
 // Older saves have no history. Keep every task, and give the sample habit something to show in Stats.
 function upgrade() {
@@ -357,13 +357,14 @@ function settings() {
       + opt('Default time', 'Minutes planned for a new task. 0 means no time.', `<input type="number" id="s-de" data-s="defEst" min="0" max="600" step="5" value="${s.defEst}">`)
       + opt('Roll over unfinished tasks', `At the end of the day, unfinished tasks move to the next one.`, sw('rollover', 'Roll over'))
       + opt('Focus length', 'Minutes in one Pomodoro.', `<input type="number" id="s-focus" data-s="focusMin" min="1" max="180" value="${s.focusMin}">`) + opt('Break length', 'Minutes of rest between Pomodoros.', `<input type="number" id="s-break" data-s="breakMin" min="1" max="60" value="${s.breakMin}">`)
-      + opt('Sample tasks', 'The tasks here are made-up examples. Your old app and its tasks are untouched.', '<button class="btn danger" data-a="wipe">Clear all</button><button class="btn" data-a="reseed">Restore</button>'),
+      + opt('Example tasks', 'Add some made-up tasks to try things out.', '<button class="btn" data-a="reseed">Add examples</button>')
+      + opt('Delete all tasks', 'Your tasks are saved only in this browser.', '<button class="btn danger" data-a="wipe">Delete all</button>'),
     islamic: `<div class="times">${['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map(p => `<div>${SALAH[p] || 'Sunrise'}<small>${clock(pt[p])}</small></div>`).join('')}</div>`
       + opt('Start the day at Maghrib', 'Each day runs from sunset to sunset. Off means midnight to midnight.', sw('maghrib', 'Start the day at Maghrib')) + opt('Salah breaks', 'Split every day by the five prayers and keep time free for each.', sw('salah', 'Salah breaks'))
       + opt('Break length', 'Minutes kept free from the start of each prayer.', `<input type="number" id="s-brk" data-s="brk" min="5" max="90" step="5" value="${s.brk}">`) + opt('Hijri dates', `Today is ${h.day} ${h.month} ${h.year}.`, sw('hijri', 'Hijri dates'))
       + opt('Adjust the Hijri date', 'Match your local moon sighting.', `<select id="s-adj" data-s="adjust">${opts({ '-2': '2 days earlier', '-1': '1 day earlier', 0: 'No change', 1: '1 day later', 2: '2 days later' }, s.adjust)}</select>`)
-      + opt('City', 'Used only on this Mac, to work out prayer times.', `<select id="s-city" data-s="city">${opts({ ...Object.fromEntries(Object.keys(CITIES).map(c => [c, c])), custom: 'Other (enter coordinates)' }, s.city)}</select>`)
-      + (s.city === 'custom' ? opt('Coordinates', 'Latitude, then longitude. Times show in this Mac’s time zone.', `<input type="number" id="s-lat" step="0.001" min="-66" max="66" data-s="lat" value="${s.lat}"><input type="number" id="s-lng" step="0.001" min="-180" max="180" data-s="lng" value="${s.lng}">`) : '')
+      + opt('City', 'Used only in this browser, to work out prayer times.', `<select id="s-city" data-s="city">${opts({ ...Object.fromEntries(Object.keys(CITIES).map(c => [c, c])), custom: 'Other (enter coordinates)' }, s.city)}</select>`)
+      + (s.city === 'custom' ? opt('Coordinates', 'Latitude, then longitude. Times show in this device’s time zone.', `<input type="number" id="s-lat" step="0.001" min="-66" max="66" data-s="lat" value="${s.lat}"><input type="number" id="s-lng" step="0.001" min="-180" max="180" data-s="lng" value="${s.lng}">`) : '')
       + opt('Calculation method', 'Changes Fajr and Isha.', `<select id="s-method" data-s="method">${opts(Object.fromEntries(Object.entries(METHODS).map(([k, m]) => [k, m.name])), s.method)}</select>`) + opt('Asr', 'Hanafi is later.', `<select id="s-asr" data-s="asr">${opts({ standard: 'Shafi, Maliki, Hanbali', hanafi: 'Hanafi' }, s.asr)}</select>`),
     labels: S.labels.map(l => `<div class="opt"><input type="color" value="${l.color}" data-lcolor="${l.id}" aria-label="Colour" style="width:34px;padding:2px"><div><input value="${esc(l.name)}" data-lname="${l.id}" aria-label="Label name"></div><button class="ic" data-a="ldel" data-v="${l.id}" aria-label="Delete label">${ic('trash', 14)}</button></div>`).join('') + '<div style="padding-top:12px"><button class="btn" data-a="ladd">Create label</button></div>',
     keys: KEYS.map(([k, n]) => `<div class="opt"><div>${n}</div><kbd>${k}</kbd></div>`).join(''),
@@ -461,7 +462,7 @@ const A = {
   tolist: () => { change(() => place(task(ui.modal.id), { list: 'dump' })); drawLayer(); },
   subdone: d => { const s = task(ui.modal.id).subs[d.v]; change(() => { s.done = !s.done; }); drawLayer(); }, subdel: d => { change(() => task(ui.modal.id).subs.splice(d.v, 1)); drawLayer(); },
   ladd: () => { S.labels.push({ id: uid(), name: 'New label', color: '#64748b' }); drawLayer(); render(); }, ldel: d => { S.labels = S.labels.filter(l => l.id !== d.v); S.filter = S.filter.filter(x => x !== d.v); S.tasks.forEach(t => { if (t.label === d.v) t.label = null; }); drawLayer(); render(); },
-  undo: undoLast, dropfake: () => change(() => { S.tasks = S.tasks.filter(t => !t.fake); }, 'Made-up history removed'), wipe: () => { stopTimer(); change(() => { S.tasks = []; }, 'Sample tasks cleared'); }, reseed: () => { stopTimer(); change(() => { S.tasks = []; sample(); }, 'Sample tasks restored'); }, find: d => open({ type: 'task', id: d.id }),
+  undo: undoLast, dropfake: () => change(() => { S.tasks = S.tasks.filter(t => !t.fake); }, 'Made-up history removed'), wipe: () => { stopTimer(); change(() => { S.tasks = []; }, 'All tasks deleted'); }, reseed: () => { if (S.tasks.some(t => t.series === 'sample-stretch')) return toast('The examples are already here'); change(sample, 'Examples added'); }, find: d => open({ type: 'task', id: d.id }),
 };
 Object.assign(A, COMPOSER_ACTIONS, STATS_ACTIONS);
 function setOption(k, v) {
