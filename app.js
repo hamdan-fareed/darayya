@@ -1,6 +1,6 @@
 'use strict';
 // The app's name lives here and nowhere else, so renaming it is one edit.
-const APP_NAME = 'Darayya';
+const APP_NAME = 'Darya';
 const STORE = 'planner-mockup-1';
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5, HOUR_PX = 52;
 

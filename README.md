@@ -1,8 +1,8 @@
-# Darayya
+# Darya
 
 A day planner built around the Islamic day: it starts at Maghrib, uses Hijri dates, and splits each day by the five prayers.
 
-Use it at https://hamdan-fareed.github.io/darayya/
+Use it at https://hamdan-fareed.github.io/darya/
 
 It runs in the browser with no build step, and every upload to `main` is published automatically. To open it on your own computer:
 
